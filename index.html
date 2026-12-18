@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flower • I love you (Three.js)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #200411 0%, #070104 72%);
+      color: #ffe3f1;
+      font-family: Georgia, "Times New Roman", serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      left: 20px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top .count {
+      font-size: clamp(1.5rem, 5vw, 2.2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+      color: #fff0f7;
+    }
+
+    .hud-top .sub {
+      margin-top: 4px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.82rem;
+      color: rgba(255, 198, 226, 0.78);
+      line-height: 1.35;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      color: rgba(255, 200, 228, 0.6);
+      background: rgba(24, 3, 12, 0.45);
+      border: 1px solid rgba(255, 140, 198, 0.18);
+      padding: 6px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 10;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud-top">
+    <div class="count" id="countLabel">I love you</div>
+    <div class="sub" id="subLabel">Loading petals…</div>
+  </div>
+  <div class="hud-bottom">Drag to rotate • Pinch / Scroll to zoom</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Yahan aap aur languages add karke 120+ tak le ja sakte hain
+    const PHRASES = [
+      ['English', 'I love you'],
+      ['Hindi', 'मैं तुमसे प्यार करता हूँ'],
+      ['Punjabi', 'ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ'],
+      ['Bengali', 'আমি তোমায় ভালোবাসি'],
+      ['Marathi', 'मी तुझ्यावर प्रेम करतो'],
+      ['Gujarati', 'હું તને પ્રેમ કરું છું'],
+      ['Tamil', 'நான் உன்னை காதலிக்கிறேன்'],
+      ['Telugu', 'నేను నిన్ను ప్రేమిస్తున్నాను'],
+      ['Kannada', 'ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ'],
+      ['Malayalam', 'ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു'],
+      ['Urdu', 'میں تم سے پیار کرتا ہوں'],
+      ['Spanish', 'Te amo'],
+      ['French', "Je t'aime"],
+      ['Italian', 'Ti amo'],
+      ['German', 'Ich liebe dich'],
+      ['Portuguese', 'Eu te amo'],
+      ['Dutch', 'Ik hou van jou'],
+      ['Russian', 'Я тебя люблю'],
+      ['Polish', 'Kocham cię'],
+      ['Greek', "Σ' αγαπώ"],
+      ['Swedish', 'Jag älskar dig'],
+      ['Norwegian', 'Jeg elsker deg'],
+      ['Danish', 'Jeg elsker dig'],
+      ['Icelandic', 'Ég elska þig'],
+      ['Faroese', 'Eg elski teg'],
+      ['Finnish', 'Minä rakastan sinua'],
+      ['Estonian', 'Ma armastan sind'],
+      ['Hungarian', 'Szeretlek'],
+      ['Latvian', 'Es tevi mīlu'],
+      ['Czech', 'Miluji tě'],
+      ['Slovak', 'Ľúbim ťa'],
+      ['Croatian', 'Volim te'],
+      ['Serbian', 'Волим те'],
+      ['Ukrainian', 'Я тебе кохаю'],
+      ['Romanian', 'Te iubesc'],
+      ['Maltese', 'Inħobbok'],
+      ['Turkish', 'Seni seviyorum'],
+      ['Azerbaijani', 'Səni sevirəm'],
+      ['Uzbek', 'Men seni sevaman'],
+      ['Kazakh', 'Мен сені сүйемін'],
+      ['Kyrgyz', 'Мен сени сүйөм'],
+      ['Swahili', 'Nakupenda'],
+      ['Indonesian', 'Aku cinta kamu'],
+      ['Malay', 'Saya cinta padamu'],
+      ['Filipino', 'Mahal kita'],
+      ['Vietnamese', 'Anh yêu em'],
+      ['Japanese', '愛してる'],
+      ['Korean', '사랑해'],
+      ['Mandarin', '我爱你'],
+      ['Thai', 'ฉันรักคุณ'],
+      ['Arabic', 'أحبك'],
+      ['Hebrew', 'אני אוהב אותך'],
+      ['Persian', 'دوستت دارم']
+    ];
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 0.7;
+    controls.maxDistance = 28;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.85;
+
+    // Text ko dark canvas par pack karke high-res texture banana
+    function buildTextTexture() {
+      const size = 2048;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const bg = ctx.createLinearGradient(0, 0, 0, size);
+      bg.addColorStop(0, '#18020c');
+      bg.addColorStop(0.5, '#2b0618');
+      bg.addColorStop(1, '#14010a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, size, size);
+
+      const palette = ['#ffe6f3', '#ffa8d5', '#f76ab2', '#ffd1e8', '#ff80c2', '#e8519d'];
+      const fontSize = 18;
+      const lineHeight = 22;
+      ctx.font = `600 ${fontSize}px Georgia, "Times New Roman", "Noto Sans", system-ui, sans-serif`;
+      ctx.textBaseline = 'middle';
+
+      let phraseIdx = Math.floor(Math.random() * PHRASES.length);
+      let drawnOnTexture = 0;
+
+      for (let y = 12; y < size; y += lineHeight) {
+        let x = -Math.random() * 140;
+        while (x < size + 40) {
+          const text = PHRASES[phraseIdx % PHRASES.length][1];
+          phraseIdx += 1 + (Math.random() > 0.7 ? 2 : 0);
+
+          ctx.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+          ctx.globalAlpha = 0.68 + Math.random() * 0.32;
+          ctx.fillText(text, x, y);
+
+          x += ctx.measureText(text).width + 16;
+          drawnOnTexture++;
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+      return { texture, drawnOnTexture };
+    }
+
+    // Ek realistic curved peony/rose petal ki 3D geometry
+    function createPetalGeometry({ width, length, cupDepth, curlOut, seed, uvScale = 0.5 }) {
+      const segU = 18;
+      const segV = 22;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      const uOffset = Math.random();
+      const vOffset = Math.random();
+
+      for (let iv = 0; iv <= segV; iv++) {
+        const v = iv / segV;
+        const baseToBody = Math.sin(Math.min(v / 0.72, 1) * Math.PI * 0.5);
+        const tipCurve = v > 0.72 ? Math.sqrt(Math.max(0, 1 - Math.pow((v - 0.72) / 0.28, 2))) : 1;
+        const profile = baseToBody * tipCurve;
+
+        for (let iu = 0; iu <= segU; iu++) {
+          const u = iu / segU;
+          const s = (u - 0.5) * 2;
+
+          const x = s * (width * 0.5) * profile;
+          const edgeDip = Math.pow(v, 2.2) * (Math.cos(s * Math.PI * 1.4) * 0.035 + Math.sin(s * 3.1 + seed) * 0.02);
+          const y = v * length * (1 - 0.05 * s * s) + edgeDip * length;
+
+          const cup = -s * s * width * 0.26 * cupDepth * Math.sin(v * Math.PI);
+          const belly = Math.sin(v * Math.PI * 0.72) * 0.1 * length;
+          const tipCurl = Math.pow(Math.max(0, v - 0.52) / 0.48, 2) * curlOut * length;
+          const ruffle = Math.sin(s * Math.PI * 2.5 + seed) * Math.pow(v, 2.3) * 0.05 * length;
+          const z = cup + belly + tipCurl + ruffle;
+
+          positions.push(x, y, z);
+          uvs.push(u * uvScale + uOffset, v * uvScale + vOffset);
+        }
+      }
+
+      for (let iv = 0; iv < segV; iv++) {
+        for (let iu = 0; iu < segU; iu++) {
+          const a = iv * (segU + 1) + iu;
+          const b = a + 1;
+          const c = a + (segU + 1);
+          const d = c + 1;
+          indices.push(a, b, d, a, d, c);
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    // Lighting setup
+    scene.add(new THREE.AmbientLight(0xffb8dc, 0.75));
+
+    const keyLight = new THREE.DirectionalLight(0xffd6ec, 1.5);
+    keyLight.position.set(4, 9, 6);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xff4da6, 1.15);
+    rimLight.position.set(-5, 3, -6);
+    scene.add(rimLight);
+
+    const coreGlow = new THREE.PointLight(0xff66b8, 2.4, 9);
+    coreGlow.position.set(0, 0.9, 0);
+    scene.add(coreGlow);
+
+    // Flower group build karna
+    const { texture: textTex, drawnOnTexture } = buildTextTexture();
+    const flowerGroup = new THREE.Group();
+    scene.add(flowerGroup);
+
+    const uvScale = 0.52;
+    const rings = [
+      { count: 6,  radius: 0.08, y: 0.16,  width: 0.72, length: 0.95, tilt: 0.18, cup: 0.48, curl: 0.08, color: 0xffa6d4, emissive: 0x991854 },
+      { count: 9,  radius: 0.16, y: 0.12,  width: 0.96, length: 1.24, tilt: 0.36, cup: 0.44, curl: 0.12, color: 0xff82c1, emissive: 0x871248 },
+      { count: 11, radius: 0.24, y: 0.08,  width: 1.22, length: 1.54, tilt: 0.58, cup: 0.38, curl: 0.18, color: 0xe661a3, emissive: 0x6e0e3a },
+      { count: 13, radius: 0.31, y: 0.04,  width: 1.48, length: 1.82, tilt: 0.82, cup: 0.32, curl: 0.24, color: 0xcc478a, emissive: 0x570a2e },
+      { count: 14, radius: 0.36, y: 0.00,  width: 1.72, length: 2.08, tilt: 1.06, cup: 0.24, curl: 0.30, color: 0xb03272, emissive: 0x420723 },
+      { count: 15, radius: 0.40, y: -0.05, width: 1.90, length: 2.26, tilt: 1.28, cup: 0.18, curl: 0.34, color: 0x94225b, emissive: 0x2f0418 }
+    ];
+
+    let totalPetals = 0;
+
+    rings.forEach((ring, ringIndex) => {
+      const material = new THREE.MeshStandardMaterial({
+        map: textTex,
+        emissiveMap: textTex,
+        emissive: new THREE.Color(ring.emissive),
+        emissiveIntensity: 0.72,
+        color: new THREE.Color(ring.color),
+        roughness: 0.72,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+
+      const goldenOffset = ringIndex * 2.39996;
+
+      for (let i = 0; i < ring.count; i++) {
+        const angle = goldenOffset + (i / ring.count) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+        const geom = createPetalGeometry({
+          width: ring.width * (0.94 + Math.random() * 0.12),
+          length: ring.length * (0.95 + Math.random() * 0.1),
+          cupDepth: ring.cup,
+          curlOut: ring.curl,
+          seed: Math.random() * Math.PI * 2,
+          uvScale
+        });
+
+        const mesh = new THREE.Mesh(geom, material);
+        mesh.position.set(0, ring.y + (Math.random() - 0.5) * 0.03, ring.radius);
+        mesh.rotation.x = ring.tilt + (Math.random() - 0.5) * 0.06;
+
+        const pivot = new THREE.Group();
+        pivot.rotation.y = angle;
+        pivot.add(mesh);
+        flowerGroup.add(pivot);
+        totalPetals++;
+      }
+    });
+
+    // Stem & tiny green sepals
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.04, 0),
+      new THREE.Vector3(0.05, -0.85, -0.04),
+      new THREE.Vector3(-0.04, -1.9, 0.02)
+    ]);
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x184229, roughness: 0.85 });
+    const stem = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 16, 0.075, 8, false), stemMat);
+    flowerGroup.add(stem);
+
+    const sepalGeom = createPetalGeometry({
+      width: 0.55,
+      length: 0.95,
+      cupDepth: 0.12,
+      curlOut: 0.35,
+      seed: 1.2,
+      uvScale: 0.2
+    });
+    const sepalMat = new THREE.MeshStandardMaterial({ color: 0x1f4f32, roughness: 0.8, side: THREE.DoubleSide });
+    for (let i = 0; i < 5; i++) {
+      const sepal = new THREE.Mesh(sepalGeom, sepalMat);
+      sepal.position.set(0, -0.04, 0.28);
+      sepal.rotation.x = 1.58;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = (i / 5) * Math.PI * 2;
+      pivot.add(sepal);
+      flowerGroup.add(pivot);
+    }
+
+    // Approximate total text instances mapped across petals (front + back)
+    const approxVisible = Math.round(drawnOnTexture * uvScale * uvScale * totalPetals * 0.55);
+    document.getElementById('countLabel').textContent = `~${approxVisible.toLocaleString()}`;
+    document.getElementById('subLabel').textContent = `times “I love you”\n${PHRASES.length} languages • ${totalPetals} petals`;
+
+    // Phone portrait aur laptop landscape dono par sahi framing
+    function fitCamera(resetView = false) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const aspect = w / h;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+
+      if (resetView) {
+        const dist = aspect < 1 ? Math.min(20, 7.6 / aspect) : 7.4;
+        camera.position.set(0, dist * 0.65, dist * 0.78);
+        controls.target.set(0, 0.45, 0);
+        controls.update();
+      }
+    }
+
+    fitCamera(true);
+    window.addEventListener('resize', () => fitCamera(false));
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      flowerGroup.position.y = Math.sin(t * 0.85) * 0.06;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
